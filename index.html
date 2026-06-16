@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World Cup Thrashings Map</title>
+<style>
+  :root{
+    --bg:#0f1320; --panel:#171c2e; --ink:#eef1f8; --muted:#9aa3bd;
+    --green:#2fbf71; --red:#e0556b; --gold:#f4c430; --ocean:#10141f; --stroke:#0b0e16; --land:#2a3145;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 40px}
+  h1{font-size:22px;margin:0 0 2px;letter-spacing:-.2px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 18px}
+  .controls{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;background:var(--panel);padding:14px;border-radius:14px;border:1px solid #222a40}
+  .field{display:flex;flex-direction:column;gap:5px}
+  .field label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+  select{appearance:none;background:#0e1322;color:var(--ink);border:1px solid #2c3450;border-radius:9px;padding:9px 12px;font-size:15px;min-width:190px;cursor:pointer}
+  select:focus{outline:2px solid #3a63ff55}
+  button{background:linear-gradient(180deg,#3a63ff,#2c4ad6);color:#fff;border:0;border-radius:9px;padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer}
+  button:hover{filter:brightness(1.08)} button:active{transform:translateY(1px)}
+  button:disabled{opacity:.5;cursor:default}
+  .caption{margin:18px 0 10px;font-size:18px;font-weight:600;min-height:24px}
+  .caption b{color:var(--gold)}
+  .caption .scoreline{color:#fff;background:#2c3450;padding:2px 10px;border-radius:8px;margin:0 2px}
+  .layout{display:grid;grid-template-columns:1fr 300px;gap:18px;align-items:start}
+  @media(max-width:880px){.layout{grid-template-columns:1fr}}
+  .mapcard{background:var(--panel);border:1px solid #222a40;border-radius:14px;padding:8px;position:relative;min-height:300px}
+  svg{width:100%;height:auto;display:block;background:var(--ocean);border-radius:9px}
+  path.c{stroke:var(--stroke);stroke-width:.4;fill:var(--land);transition:fill .35s ease}
+  path.lost{fill:var(--green)} path.safe{fill:var(--red)} path.sel{fill:var(--gold)}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;margin:10px 4px 2px;font-size:13px;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:7px}
+  .sw{width:13px;height:13px;border-radius:3px;display:inline-block}
+  .side{background:var(--panel);border:1px solid #222a40;border-radius:14px;padding:14px}
+  .side h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px}
+  .side .none{color:var(--muted);font-size:14px}
+  .vic{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #222a40;font-size:14px}
+  .vic:last-child{border-bottom:0}
+  .vic .yr{color:var(--muted);font-variant-numeric:tabular-nums}
+  .badge{font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;margin-left:7px;vertical-align:middle}
+  .badge.M{background:#26407a;color:#bcd0ff} .badge.W{background:#5a2a63;color:#f0c9ff}
+  .tip{position:absolute;pointer-events:none;background:#000c;color:#fff;padding:4px 8px;border-radius:6px;font-size:12px;opacity:0;transform:translate(-50%,-130%);white-space:nowrap;transition:opacity .1s}
+  .loading{position:absolute;inset:8px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:var(--muted);background:var(--ocean);border-radius:9px;z-index:5}
+  .spin{width:30px;height:30px;border:3px solid #2c3450;border-top-color:#3a63ff;border-radius:50%;animation:s 1s linear infinite}
+  @keyframes s{to{transform:rotate(360deg)}}
+  .foot{color:var(--muted);font-size:11.5px;margin-top:16px;line-height:1.5}
+  .foot a{color:#7e9bff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>⚽ World Cup Thrashings Map</h1>
+  <p class="sub">Pick a country and one of its actual World Cup winning scorelines. Every country that has lost to them by exactly that score — across the Men's (1930–2022) and Women's (1991–2023) World Cups — turns green.</p>
+
+  <div class="controls">
+    <div class="field"><label for="country">Country</label><select id="country" disabled></select></div>
+    <div class="field"><label for="score">Winning scoreline</label><select id="score" disabled></select></div>
+    <button id="rand" disabled>🎲 Randomise</button>
+  </div>
+
+  <div class="caption" id="caption">Loading World Cup results…</div>
+
+  <div class="layout">
+    <div>
+      <div class="mapcard">
+        <svg id="map" viewBox="0 0 1000 520" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="tip" id="tip"></div>
+        <div class="loading" id="loading"><div class="spin"></div><div id="loadmsg">Fetching matches &amp; map…</div></div>
+      </div>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--gold)"></i> selected country</span>
+        <span><i class="sw" style="background:var(--green)"></i> lost by this exact score</span>
+        <span><i class="sw" style="background:var(--red)"></i> never lost by this score</span>
+      </div>
+    </div>
+    <div class="side"><h2 id="sideTitle">Victims</h2><div id="list"></div></div>
+  </div>
+
+  <p class="foot">
+    Scorelines use goals in normal + extra time; penalty shootouts are ignored. Defunct nations are merged into successors for the map: West Germany → Germany, Soviet Union → Russia, Yugoslavia / Serbia &amp; Montenegro → Serbia, Czechoslovakia → Czech Republic, Zaire → DR Congo, Dutch East Indies → Indonesia. England, Scotland, Wales &amp; Northern Ireland share the UK landmass. Live data: <a href="https://github.com/openfootball/worldcup.json">openfootball</a> (men) &amp; <a href="https://github.com/martj42/womens-international-results">martj42</a> (women); map shapes from <a href="https://github.com/topojson/world-atlas">world-atlas</a>. Built with help from Claude.
+  </p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/d3-geo@3/dist/d3-geo.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<script>
+// football team name -> [canonical display name, map polygon numeric id]
+const MAP = {
+  'Algeria':['Algeria','012'],'Angola':['Angola','024'],'Argentina':['Argentina','032'],'Australia':['Australia','036'],
+  'Austria':['Austria','040'],'Belgium':['Belgium','056'],'Bolivia':['Bolivia','068'],'Bosnia-Herzegovina':['Bosnia-Herzegovina','070'],
+  'Bosnia and Herzegovina':['Bosnia-Herzegovina','070'],'Brazil':['Brazil','076'],'Bulgaria':['Bulgaria','100'],'Cameroon':['Cameroon','120'],
+  'Canada':['Canada','124'],'Chile':['Chile','152'],'China':['China','156'],'China PR':['China','156'],'Colombia':['Colombia','170'],
+  'Costa Rica':['Costa Rica','188'],'Croatia':['Croatia','191'],'Cuba':['Cuba','192'],'Czech Republic':['Czech Republic','203'],
+  'Czechia':['Czech Republic','203'],'Czechoslovakia':['Czech Republic','203'],"Côte d'Ivoire":["Côte d'Ivoire",'384'],'Ivory Coast':["Côte d'Ivoire",'384'],
+  'Denmark':['Denmark','208'],'Dutch East Indies':['Indonesia','360'],'East Germany':['East Germany','276'],'Ecuador':['Ecuador','218'],
+  'Egypt':['Egypt','818'],'El Salvador':['El Salvador','222'],'England':['England','826'],'Equatorial Guinea':['Equatorial Guinea','226'],
+  'France':['France','250'],'Germany':['Germany','276'],'West Germany':['Germany','276'],'Ghana':['Ghana','288'],'Greece':['Greece','300'],
+  'Haiti':['Haiti','332'],'Honduras':['Honduras','340'],'Hungary':['Hungary','348'],'Iceland':['Iceland','352'],'Iran':['Iran','364'],
+  'IR Iran':['Iran','364'],'Iraq':['Iraq','368'],'Ireland':['Republic of Ireland','372'],'Republic of Ireland':['Republic of Ireland','372'],
+  'Israel':['Israel','376'],'Italy':['Italy','380'],'Jamaica':['Jamaica','388'],'Japan':['Japan','392'],'Kuwait':['Kuwait','414'],
+  'Mexico':['Mexico','484'],'Morocco':['Morocco','504'],'Netherlands':['Netherlands','528'],'New Zealand':['New Zealand','554'],
+  'Nigeria':['Nigeria','566'],'North Korea':['North Korea','408'],'Korea DPR':['North Korea','408'],'Northern Ireland':['Northern Ireland','826'],
+  'Norway':['Norway','578'],'Panama':['Panama','591'],'Paraguay':['Paraguay','600'],'Peru':['Peru','604'],'Philippines':['Philippines','608'],
+  'Poland':['Poland','616'],'Portugal':['Portugal','620'],'Qatar':['Qatar','634'],'Romania':['Romania','642'],'Russia':['Russia','643'],
+  'Soviet Union':['Russia','643'],'Saudi Arabia':['Saudi Arabia','682'],'Scotland':['Scotland','826'],'Senegal':['Senegal','686'],
+  'Serbia':['Serbia','688'],'Serbia and Montenegro':['Serbia','688'],'Yugoslavia':['Serbia','688'],'Slovakia':['Slovakia','703'],
+  'Slovenia':['Slovenia','705'],'South Africa':['South Africa','710'],'South Korea':['South Korea','410'],'Korea Republic':['South Korea','410'],
+  'Spain':['Spain','724'],'Sweden':['Sweden','752'],'Switzerland':['Switzerland','756'],'Taiwan':['Taiwan','158'],'Chinese Taipei':['Taiwan','158'],
+  'Thailand':['Thailand','764'],'Togo':['Togo','768'],'Trinidad and Tobago':['Trinidad and Tobago','780'],'Tunisia':['Tunisia','788'],
+  'Turkey':['Turkey','792'],'Türkiye':['Turkey','792'],'USA':['USA','840'],'United States':['USA','840'],'Ukraine':['Ukraine','804'],
+  'United Arab Emirates':['United Arab Emirates','784'],'Uruguay':['Uruguay','858'],'Vietnam':['Vietnam','704'],'Wales':['Wales','826'],
+  'Zaire':['DR Congo','180'],'Zambia':['Zambia','894']
+};
+const MENS_YEARS=[1930,1934,1938,1950,1954,1958,1962,1966,1970,1974,1978,1982,1986,1990,1994,1998,2002,2006,2010,2014,2018,2022,2026];
+
+const map=document.getElementById('map'), tip=document.getElementById('tip');
+const countrySel=document.getElementById('country'), scoreSel=document.getElementById('score');
+const caption=document.getElementById('caption'), list=document.getElementById('list'), sideTitle=document.getElementById('sideTitle');
+const loadEl=document.getElementById('loading'), loadMsg=document.getElementById('loadmsg');
+const idEls={}; let WINS={}, countries=[];
+
+function canon(n){ return MAP[n]||null; }
+
+function addMatch(matches,year,t1,g1,g2,t2,comp){
+  if(t1==null||t2==null||isNaN(g1)||isNaN(g2)) return;
+  matches.push({year:+year,t1,g1:+g1,g2:+g2,t2,comp});
+}
+
+async function getMens(matches){
+  const jobs=MENS_YEARS.map(async y=>{
+    try{
+      const r=await fetch(`https://cdn.jsdelivr.net/gh/openfootball/worldcup.json@master/${y}/worldcup.json`);
+      if(!r.ok) return;
+      const j=await r.json();
+      for(const m of (j.matches||[])){
+        const s=m.score&&(m.score.et||m.score.ft);
+        if(!s) continue;
+        addMatch(matches,(m.date||y+'').slice(0,4),m.team1,s[0],s[1],m.team2,'M');
+      }
+    }catch(e){/* skip year */}
+  });
+  await Promise.allSettled(jobs);
+}
+
+async function getWomens(matches){
+  try{
+    const r=await fetch('https://cdn.jsdelivr.net/gh/martj42/womens-international-results@master/results.csv');
+    if(!r.ok) return;
+    const text=await r.text();
+    const lines=text.split('\n'); const head=lines[0].split(',');
+    const ix=n=>head.indexOf(n);
+    const di=ix('date'),hi=ix('home_team'),ai=ix('away_team'),hsi=ix('home_score'),asi=ix('away_score'),ti=ix('tournament');
+    for(let k=1;k<lines.length;k++){
+      const c=lines[k].split(',');
+      if(c.length<=ti||c[ti]!=='FIFA World Cup') continue;
+      addMatch(matches,c[di].slice(0,4),c[hi],c[hsi],c[asi],c[ai],'W');
+    }
+  }catch(e){/* women optional */}
+}
+
+function buildWins(matches){
+  const wins={};
+  for(const m of matches){
+    const a=canon(m.t1), b=canon(m.t2); if(!a||!b) continue;
+    let win,lose,wg,lg;
+    if(m.g1>m.g2){win=a;lose=b;wg=m.g1;lg=m.g2;}
+    else if(m.g2>m.g1){win=b;lose=a;wg=m.g2;lg=m.g1;}
+    else continue;
+    if(win[0]===lose[0]) continue;
+    const key=wg+'-'+lg;
+    (wins[win[0]]=wins[win[0]]||{id:win[1],scores:{}});
+    (wins[win[0]].scores[key]=wins[win[0]].scores[key]||[]).push({opp:lose[0],id:lose[1],year:m.year,comp:m.comp});
+  }
+  return wins;
+}
+
+function drawMap(topo){
+  const fc=topojson.feature(topo,topo.objects.countries);
+  const feats=fc.features.filter(f=>String(f.id)!=='10'); // drop Antarctica
+  const proj=d3.geoNaturalEarth1().fitExtent([[2,2],[998,518]],{type:'FeatureCollection',features:feats});
+  const path=d3.geoPath(proj);
+  for(const f of feats){
+    const d=path(f); if(!d) continue;
+    const el=document.createElementNS('http://www.w3.org/2000/svg','path');
+    el.setAttribute('d',d); el.setAttribute('class','c');
+    const id=String(f.id), name=(f.properties&&f.properties.name)||'';
+    el.dataset.id=id; el.dataset.name=name;
+    map.appendChild(el);
+    (idEls[id]=idEls[id]||[]).push(el);
+    el.addEventListener('mousemove',e=>{const r=map.getBoundingClientRect();tip.textContent=el.dataset.curname||name;tip.style.left=(e.clientX-r.left)+'px';tip.style.top=(e.clientY-r.top)+'px';tip.style.opacity=1;});
+    el.addEventListener('mouseleave',()=>tip.style.opacity=0);
+  }
+}
+
+function scoreEntries(country){
+  const s=WINS[country].scores;
+  return Object.keys(s).map(k=>{const [w,l]=k.split('-').map(Number);return {key:k,w,l,margin:w-l,games:s[k]};})
+    .sort((a,b)=>b.margin-a.margin||b.w-a.w||a.l-b.l);
+}
+function fillScores(country){
+  scoreSel.innerHTML='';
+  for(const e of scoreEntries(country)){
+    const o=document.createElement('option'); o.value=e.key; o.textContent=e.w+' – '+e.l+'  ('+e.games.length+')'; scoreSel.appendChild(o);
+  }
+}
+function render(){
+  const country=countrySel.value, key=scoreSel.value, info=WINS[country]; if(!info) return;
+  const games=info.scores[key]||[]; const [w,l]=key.split('-').map(Number); const selId=info.id;
+  const loserIds=new Set(games.map(g=>g.id)); const byId={};
+  games.forEach(g=>{(byId[g.id]=byId[g.id]||[]).push(g.opp);});
+  for(const id in idEls) for(const el of idEls[id]){
+    el.classList.remove('lost','safe','sel'); let nm=el.dataset.name;
+    if(id===selId){el.classList.add('sel');nm=country+' (selected)';}
+    else if(loserIds.has(id)){el.classList.add('lost');nm=byId[id].join(' / ')+' — lost '+w+'–'+l;}
+    else el.classList.add('safe');
+    el.dataset.curname=nm;
+  }
+  const n=new Set(games.map(g=>g.opp)).size;
+  caption.innerHTML='<b>'+country+'</b> have beaten '+(n===1?'one country':n+' countries')+' <span class="scoreline">'+w+' – '+l+'</span> at a World Cup';
+  sideTitle.textContent='Beaten '+w+'–'+l+' ('+games.length+')';
+  list.innerHTML='';
+  const sorted=games.slice().sort((a,b)=>a.year-b.year);
+  if(!sorted.length) list.innerHTML='<div class="none">No matches.</div>';
+  for(const g of sorted){const row=document.createElement('div');row.className='vic';row.innerHTML='<span>'+g.opp+'<span class="badge '+g.comp+'">'+g.comp+'</span></span><span class="yr">'+g.year+'</span>';list.appendChild(row);}
+}
+
+countrySel.addEventListener('change',()=>{fillScores(countrySel.value);render();});
+scoreSel.addEventListener('change',render);
+document.getElementById('rand').addEventListener('click',()=>{
+  const c=countries[Math.floor(Math.random()*countries.length)];
+  countrySel.value=c; fillScores(c);
+  scoreSel.selectedIndex=Math.floor(Math.random()*scoreSel.options.length);
+  render();
+});
+
+(async function init(){
+  try{
+    if(!window.d3||!window.topojson){throw new Error('libs');}
+    loadMsg.textContent='Fetching map…';
+    const topo=await (await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json')).json();
+    drawMap(topo);
+    loadMsg.textContent='Fetching match results…';
+    const matches=[];
+    await Promise.allSettled([getMens(matches),getWomens(matches)]);
+    WINS=buildWins(matches);
+    countries=Object.keys(WINS).sort((a,b)=>a.localeCompare(b));
+    if(!countries.length) throw new Error('no data');
+    for(const c of countries){const o=document.createElement('option');o.value=c;o.textContent=c;countrySel.appendChild(o);}
+    countrySel.disabled=scoreSel.disabled=document.getElementById('rand').disabled=false;
+    countrySel.value=WINS['England']?'England':countries[0];
+    fillScores(countrySel.value);
+    if(WINS['England']&&WINS['England'].scores['6-1']) scoreSel.value='6-1';
+    render();
+    loadEl.style.display='none';
+  }catch(e){
+    loadEl.style.display='none';
+    caption.innerHTML='⚠️ Could not load data ('+e.message+'). Check your connection and reload.';
+  }
+})();
+</script>
+</body>
+</html>
