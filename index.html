@@ -207,6 +207,10 @@ function fillScores(country){
     const o=document.createElement('option'); o.value=e.key; o.textContent=e.w+' – '+e.l+'  ('+e.games.length+')'; scoreSel.appendChild(o);
   }
 }
+function syncUrl(){
+  const p=new URLSearchParams({country:countrySel.value,score:scoreSel.value});
+  history.replaceState(null,'','?'+p.toString());
+}
 function render(){
   const country=countrySel.value, key=scoreSel.value, info=WINS[country]; if(!info) return;
   const games=info.scores[key]||[]; const [w,l]=key.split('-').map(Number); const selId=info.id;
@@ -226,6 +230,7 @@ function render(){
   const sorted=games.slice().sort((a,b)=>a.year-b.year);
   if(!sorted.length) list.innerHTML='<div class="none">No matches.</div>';
   for(const g of sorted){const row=document.createElement('div');row.className='vic';row.innerHTML='<span>'+g.opp+'<span class="badge '+g.comp+'">'+g.comp+'</span></span><span class="yr">'+g.year+'</span>';list.appendChild(row);}
+  syncUrl();
 }
 
 countrySel.addEventListener('change',()=>{fillScores(countrySel.value);render();});
@@ -251,9 +256,12 @@ document.getElementById('rand').addEventListener('click',()=>{
     if(!countries.length) throw new Error('no data');
     for(const c of countries){const o=document.createElement('option');o.value=c;o.textContent=c;countrySel.appendChild(o);}
     countrySel.disabled=scoreSel.disabled=document.getElementById('rand').disabled=false;
-    countrySel.value=WINS['England']?'England':countries[0];
+    const params=new URLSearchParams(location.search);
+    const urlCountry=params.get('country'), urlScore=params.get('score');
+    countrySel.value=(urlCountry&&WINS[urlCountry])?urlCountry:(WINS['England']?'England':countries[0]);
     fillScores(countrySel.value);
-    if(WINS['England']&&WINS['England'].scores['6-1']) scoreSel.value='6-1';
+    if(urlScore&&WINS[countrySel.value].scores[urlScore]) scoreSel.value=urlScore;
+    else if(countrySel.value==='England'&&WINS['England'].scores['6-1']) scoreSel.value='6-1';
     render();
     loadEl.style.display='none';
   }catch(e){
