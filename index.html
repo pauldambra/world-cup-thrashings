@@ -52,7 +52,7 @@
   .vic{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #222a40;font-size:14px}
   .vic:last-child{border-bottom:0}
   .vic .yr{color:var(--muted);font-variant-numeric:tabular-nums}
-  .badge{font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;margin-left:7px;vertical-align:middle}
+  .badge{font-size:11px;font-weight:700;padding:1px 7px;border-radius:5px;margin-left:7px;vertical-align:middle}
   .badge.M{background:#26407a;color:#bcd0ff} .badge.W{background:#5a2a63;color:#f0c9ff}
   .tip{position:absolute;pointer-events:none;background:#000c;color:#fff;padding:4px 8px;border-radius:6px;font-size:12px;opacity:0;transform:translate(-50%,-130%);white-space:nowrap;transition:opacity .1s}
   .loading{position:absolute;inset:8px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:var(--muted);background:var(--ocean);border-radius:9px;z-index:5}
@@ -128,6 +128,7 @@ const MAP = {
   'Zaire':['DR Congo','180'],'Zambia':['Zambia','894']
 };
 const MENS_YEARS=[1930,1934,1938,1950,1954,1958,1962,1966,1970,1974,1978,1982,1986,1990,1994,1998,2002,2006,2010,2014,2018,2022,2026];
+const COMP={M:{glyph:'🚹',word:"Men's"},W:{glyph:'🚺',word:"Women's"}};
 
 const map=document.getElementById('map'), tip=document.getElementById('tip');
 const countrySel=document.getElementById('country'), scoreSel=document.getElementById('score');
@@ -241,7 +242,7 @@ function render(){
   list.innerHTML='';
   const sorted=games.slice().sort((a,b)=>a.year-b.year);
   if(!sorted.length) list.innerHTML='<div class="none">No matches.</div>';
-  for(const g of sorted){const row=document.createElement('div');row.className='vic';row.innerHTML='<span>'+g.opp+'<span class="badge '+g.comp+'">'+g.comp+'</span></span><span class="yr">'+g.year+'</span>';list.appendChild(row);}
+  for(const g of sorted){const row=document.createElement('div');row.className='vic';row.innerHTML='<span>'+g.opp+'<span class="badge '+g.comp+'" title="'+COMP[g.comp].word+' World Cup">'+COMP[g.comp].glyph+' '+COMP[g.comp].word+'</span></span><span class="yr">'+g.year+'</span>';list.appendChild(row);}
   syncUrl();
 }
 
